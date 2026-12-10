@@ -139,6 +139,7 @@ public class PaymentService {
                 paidCopy.setUnitPrice(item.getUnitPrice());
                 paidCopy.setQuantity(payingQty);
                 paidCopy.setPayment(savedPayment);
+                paidCopy.setNotes(item.getNotes());
                 newPartialCopies.add(paidCopy);
 
                 partialReductions.add(new Reduction(item.getId(), payingQty));
