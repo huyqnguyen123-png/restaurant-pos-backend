@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -25,6 +26,8 @@ import java.util.Objects;
 @Transactional
 @Slf4j
 public class OrderService {
+
+    private static final DateTimeFormatter PICKUP_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
     private final OrderRepository orderRepository;
     private final MenuItemRepository menuItemRepository;
@@ -44,7 +47,10 @@ public class OrderService {
             order.setTableNumber(request.getTableNumber());
         } else {
             order.setCustomerName(request.getCustomerName());
+            order.setPickupTime(request.getPickupTime());
+            order.setCustomerPhone(blankToNull(request.getCustomerPhone()));
         }
+        order.setNotes(blankToNull(request.getNotes()));
 
         Order saved = orderRepository.save(order);
 
@@ -53,6 +59,9 @@ public class OrderService {
                 pushNotificationService.sendToAllDevices(
                         "New Pickup Order",
                         "Order #" + saved.getId() + " from " + saved.getCustomerName()
+                                + (saved.getPickupTime() != null
+                                        ? " - pickup " + saved.getPickupTime().format(PICKUP_TIME_FORMAT)
+                                        : "")
                 );
             } catch (Exception e) {
                 log.warn("Failed to send push notification for order {}: {}", saved.getId(), e.getMessage());
@@ -271,6 +280,10 @@ public class OrderService {
         return Math.max(maxItemPos, maxDividerPos) + 1;
     }
 
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private void validateOrderRequest(CreateOrderRequest request) {
         if (request.getOrderType() == OrderType.DINE_IN
                 && (request.getTableNumber() == null || request.getTableNumber() <= 0)) {
@@ -368,7 +381,10 @@ public class OrderService {
                 order.getCreatedAt(),
                 items,
                 calculateTotal(order),
-                buildTimeline(order)
+                buildTimeline(order),
+                order.getPickupTime(),
+                order.getCustomerPhone(),
+                order.getNotes()
         );
     }
 
@@ -380,7 +396,9 @@ public class OrderService {
                 order.getCustomerName(),
                 order.getStatus(),
                 calculateTotal(order),
-                order.getCreatedAt()
+                order.getCreatedAt(),
+                order.getPickupTime(),
+                order.getNotes()
         );
     }
 }

@@ -4,6 +4,8 @@ import com.restaurantpos.pos_backend.entity.OrderType;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.time.LocalDateTime;
+
 @Data
 public class CreateOrderRequest {
 
@@ -15,4 +17,9 @@ public class CreateOrderRequest {
 
     // Required when orderType = TAKEAWAY, ignored otherwise
     private String customerName;
+
+    // Optional, sent by the website for pickup orders
+    private LocalDateTime pickupTime;
+    private String customerPhone;
+    private String notes;
 }

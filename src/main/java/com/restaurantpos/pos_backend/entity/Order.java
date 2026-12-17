@@ -32,6 +32,17 @@ public class Order {
     @Column(name = "customer_name")
     private String customerName;
 
+    // Takeaway orders from the website: when the customer will pick it up,
+    // their phone number and a note for the whole order. All optional.
+    @Column(name = "pickup_time")
+    private LocalDateTime pickupTime;
+
+    @Column(name = "customer_phone", length = 50)
+    private String customerPhone;
+
+    @Column(name = "notes", length = 1000)
+    private String notes;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrderStatus status = OrderStatus.OPEN;

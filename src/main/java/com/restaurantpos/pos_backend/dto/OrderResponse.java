@@ -23,4 +23,7 @@ public class OrderResponse {
     private List<OrderItemResponse> items;
     private BigDecimal totalAmount;
     private List<OrderLineResponse> timeline;
+    private LocalDateTime pickupTime;
+    private String customerPhone;
+    private String notes;
 }
