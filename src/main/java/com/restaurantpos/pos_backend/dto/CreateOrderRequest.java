@@ -22,4 +22,7 @@ public class CreateOrderRequest {
     private LocalDateTime pickupTime;
     private String customerPhone;
     private String notes;
+
+    // Set only by the website backend
+    private Boolean fromWebsite;
 }

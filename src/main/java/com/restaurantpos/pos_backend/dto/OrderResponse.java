@@ -26,4 +26,6 @@ public class OrderResponse {
     private LocalDateTime pickupTime;
     private String customerPhone;
     private String notes;
+    private boolean fromWebsite;
+    private boolean awaitingConfirmation;
 }

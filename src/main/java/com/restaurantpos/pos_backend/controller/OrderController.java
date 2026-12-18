@@ -37,6 +37,12 @@ public class OrderController {
         return ResponseEntity.ok(orderService.getOrder(id));
     }
 
+    // Staff confirm a new website order after reviewing it
+    @PutMapping("/{id}/confirm")
+    public ResponseEntity<OrderResponse> confirmOrder(@PathVariable Long id) {
+        return ResponseEntity.ok(orderService.confirmOrder(id));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<OrderResponse> updateOrderInfo(
             @PathVariable Long id,

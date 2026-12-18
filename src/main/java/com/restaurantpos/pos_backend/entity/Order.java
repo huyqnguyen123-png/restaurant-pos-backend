@@ -43,6 +43,16 @@ public class Order {
     @Column(name = "notes", length = 1000)
     private String notes;
 
+    // True for pickup orders placed on the website. Until a staff member
+    // confirms one (confirmedAt set), the app highlights it as new.
+    // Boolean (not boolean) because rows created before this column
+    // existed hold NULL, which counts as false.
+    @Column(name = "from_website")
+    private Boolean fromWebsite;
+
+    @Column(name = "confirmed_at")
+    private LocalDateTime confirmedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrderStatus status = OrderStatus.OPEN;

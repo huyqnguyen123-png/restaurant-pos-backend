@@ -24,4 +24,7 @@ public class OrderSummaryResponse {
     private LocalDateTime createdAt;
     private LocalDateTime pickupTime;
     private String notes;
+    private boolean fromWebsite;
+    // Website order nobody has confirmed yet — shown highlighted in the app
+    private boolean awaitingConfirmation;
 }

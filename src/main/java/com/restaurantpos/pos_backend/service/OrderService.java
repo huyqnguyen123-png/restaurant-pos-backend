@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -51,10 +52,13 @@ public class OrderService {
             order.setCustomerPhone(blankToNull(request.getCustomerPhone()));
         }
         order.setNotes(blankToNull(request.getNotes()));
+        order.setFromWebsite(Boolean.TRUE.equals(request.getFromWebsite()));
 
         Order saved = orderRepository.save(order);
 
-        if (saved.getOrderType() == OrderType.TAKEAWAY) {
+        // Only website orders notify the devices — staff creating an order
+        // in the app don't need a notification about their own order.
+        if (Boolean.TRUE.equals(saved.getFromWebsite())) {
             try {
                 pushNotificationService.sendToAllDevices(
                         "New Pickup Order",
@@ -280,6 +284,21 @@ public class OrderService {
         return Math.max(maxItemPos, maxDividerPos) + 1;
     }
 
+    // Staff have seen the website order and accept it — the app stops
+    // highlighting it. Confirming twice is harmless.
+    public OrderResponse confirmOrder(Long orderId) {
+        Order order = findOrderById(orderId);
+        if (order.getConfirmedAt() == null) {
+            order.setConfirmedAt(LocalDateTime.now());
+            order = orderRepository.save(order);
+        }
+        return toOrderResponse(order);
+    }
+
+    private static boolean isAwaitingConfirmation(Order order) {
+        return Boolean.TRUE.equals(order.getFromWebsite()) && order.getConfirmedAt() == null;
+    }
+
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
@@ -384,7 +403,9 @@ public class OrderService {
                 buildTimeline(order),
                 order.getPickupTime(),
                 order.getCustomerPhone(),
-                order.getNotes()
+                order.getNotes(),
+                Boolean.TRUE.equals(order.getFromWebsite()),
+                isAwaitingConfirmation(order)
         );
     }
 
@@ -398,7 +419,9 @@ public class OrderService {
                 calculateTotal(order),
                 order.getCreatedAt(),
                 order.getPickupTime(),
-                order.getNotes()
+                order.getNotes(),
+                Boolean.TRUE.equals(order.getFromWebsite()),
+                isAwaitingConfirmation(order)
         );
     }
 }

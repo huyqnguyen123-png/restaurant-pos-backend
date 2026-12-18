@@ -115,6 +115,8 @@ public class PaymentService {
         splitOrder.setPickupTime(order.getPickupTime());
         splitOrder.setCustomerPhone(order.getCustomerPhone());
         splitOrder.setNotes(order.getNotes());
+        splitOrder.setFromWebsite(order.getFromWebsite());
+        splitOrder.setConfirmedAt(order.getConfirmedAt());
         splitOrder.setStatus(OrderStatus.PAID);
         Order savedSplitOrder = orderRepository.save(splitOrder);
 
