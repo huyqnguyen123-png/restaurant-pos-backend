@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +24,16 @@ public class ReservationService {
     private final PushNotificationService pushNotificationService;
 
     public ReservationResponse create(CreateReservationRequest request) {
+        String externalRef = request.getExternalRef() == null || request.getExternalRef().isBlank()
+                ? null : request.getExternalRef().trim();
+        if (externalRef != null) {
+            Optional<Reservation> existing = reservationRepository.findByExternalRef(externalRef);
+            if (existing.isPresent()) {
+                // A retry from the website of a reservation that already arrived.
+                return toResponse(existing.get());
+            }
+        }
+
         Reservation reservation = new Reservation();
         reservation.setCustomerName(request.getCustomerName());
         reservation.setEmail(request.getEmail());
@@ -31,18 +42,19 @@ public class ReservationService {
         reservation.setReservationTime(request.getReservationTime());
         reservation.setPartySize(request.getPartySize());
         reservation.setNotes(request.getNotes());
+        reservation.setExternalRef(externalRef);
         Reservation saved = reservationRepository.save(reservation);
 
         // Never let a notification failure roll back the reservation itself.
-        try {
-            pushNotificationService.sendToAllDevices(
-                    "New Reservation",
-                    saved.getCustomerName() + " — " + saved.getPartySize() + " guests on "
-                            + saved.getReservationDate() + " at " + saved.getReservationTime()
-            );
-        } catch (Exception e) {
-            log.warn("Failed to send push notification for reservation {}: {}", saved.getId(), e.getMessage());
-        }
+        String body = saved.getCustomerName() + " — " + saved.getPartySize() + " guests on "
+                + saved.getReservationDate() + " at " + saved.getReservationTime();
+        OrderService.runAfterCommit(() -> {
+            try {
+                pushNotificationService.sendToAllDevices("New Reservation", body);
+            } catch (Exception e) {
+                log.warn("Failed to send push notification for reservation {}: {}", saved.getId(), e.getMessage());
+            }
+        });
 
         return toResponse(saved);
     }

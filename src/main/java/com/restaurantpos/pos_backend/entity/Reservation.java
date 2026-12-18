@@ -47,6 +47,11 @@ public class Reservation {
     @Column(nullable = false, length = 20)
     private ReservationStatus status = ReservationStatus.PENDING;
 
+    // Id the website backend gives each reservation ("web-res-42"), so a
+    // retried push finds the existing reservation instead of a copy.
+    @Column(name = "external_ref", unique = true, length = 100)
+    private String externalRef;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

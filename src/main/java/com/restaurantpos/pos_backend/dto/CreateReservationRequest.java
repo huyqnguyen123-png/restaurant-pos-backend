@@ -27,4 +27,8 @@ public class CreateReservationRequest {
     private int partySize;
 
     private String notes;
+
+    // Website backend only: its own id for this reservation. Sending the
+    // same value again returns the reservation created the first time.
+    private String externalRef;
 }

@@ -33,3 +33,6 @@ build/
 .vscode/
 
 src/main/resources/firebase-service-account.json
+
+# Local-only secrets (database password etc.)
+local.properties

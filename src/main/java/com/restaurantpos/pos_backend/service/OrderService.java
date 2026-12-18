@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +43,15 @@ public class OrderService {
     public OrderResponse createOrder(CreateOrderRequest request) {
         validateOrderRequest(request);
 
+        String externalRef = blankToNull(request.getExternalRef());
+        if (externalRef != null) {
+            Optional<Order> existing = orderRepository.findByExternalRef(externalRef);
+            if (existing.isPresent()) {
+                // A retry from the website of an order that already arrived.
+                return toOrderResponse(existing.get());
+            }
+        }
+
         Order order = new Order();
         order.setOrderType(request.getOrderType());
         order.setStatus(OrderStatus.OPEN);
@@ -53,26 +65,48 @@ public class OrderService {
         }
         order.setNotes(blankToNull(request.getNotes()));
         order.setFromWebsite(Boolean.TRUE.equals(request.getFromWebsite()));
+        order.setExternalRef(externalRef);
 
         Order saved = orderRepository.save(order);
+
+        if (request.getItems() != null) {
+            for (AddOrderItemRequest item : request.getItems()) {
+                addItemToOrder(saved, item);
+            }
+        }
 
         // Only website orders notify the devices — staff creating an order
         // in the app don't need a notification about their own order.
         if (Boolean.TRUE.equals(saved.getFromWebsite())) {
-            try {
-                pushNotificationService.sendToAllDevices(
-                        "New Pickup Order",
-                        "Order #" + saved.getId() + " from " + saved.getCustomerName()
-                                + (saved.getPickupTime() != null
-                                        ? " - pickup " + saved.getPickupTime().format(PICKUP_TIME_FORMAT)
-                                        : "")
-                );
-            } catch (Exception e) {
-                log.warn("Failed to send push notification for order {}: {}", saved.getId(), e.getMessage());
-            }
+            String body = "Order #" + saved.getId() + " from " + saved.getCustomerName()
+                    + (saved.getPickupTime() != null
+                            ? " - pickup " + saved.getPickupTime().format(PICKUP_TIME_FORMAT)
+                            : "");
+            // Sent only after the order and its items are committed, so a
+            // phone that reloads on the notification sees the whole order.
+            runAfterCommit(() -> {
+                try {
+                    pushNotificationService.sendToAllDevices("New Pickup Order", body);
+                } catch (Exception e) {
+                    log.warn("Failed to send push notification for order {}: {}", saved.getId(), e.getMessage());
+                }
+            });
         }
 
         return toOrderResponse(saved);
+    }
+
+    static void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 
     public List<OrderSummaryResponse> getOrderSummaries(OrderStatus status, PaymentMethod paymentMethod) {
@@ -120,7 +154,11 @@ public class OrderService {
     public OrderResponse addItem(Long orderId, AddOrderItemRequest request) {
         Order order = findOrderById(orderId);
         ensureOrderIsOpen(order);
+        addItemToOrder(order, request);
+        return toOrderResponse(order);
+    }
 
+    private void addItemToOrder(Order order, AddOrderItemRequest request) {
         boolean hasMenuItemId = request.getMenuItemId() != null;
         boolean hasCustomFields = request.getCustomName() != null
                 && !request.getCustomName().isBlank()
@@ -136,8 +174,6 @@ public class OrderService {
         } else {
             addCustomItem(order, request);
         }
-
-        return toOrderResponse(order);
     }
 
     // Always creates a brand-new line, never merges into an existing one —

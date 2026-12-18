@@ -53,6 +53,11 @@ public class Order {
     @Column(name = "confirmed_at")
     private LocalDateTime confirmedAt;
 
+    // Id the website backend gives each pickup order ("web-order-42"), so
+    // a retried push finds the existing order instead of creating a copy.
+    @Column(name = "external_ref", unique = true, length = 100)
+    private String externalRef;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrderStatus status = OrderStatus.OPEN;
