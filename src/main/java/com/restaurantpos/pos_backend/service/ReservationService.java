@@ -9,9 +9,11 @@ import com.restaurantpos.pos_backend.exception.ResourceNotFoundException;
 import com.restaurantpos.pos_backend.repository.ReservationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -57,6 +59,20 @@ public class ReservationService {
         });
 
         return toResponse(saved);
+    }
+
+    // Confirmed and cancelled reservations are deleted automatically once
+    // their day has passed — staff no longer need them, the app's list stays
+    // short, and customers' names and phone numbers aren't kept longer than
+    // necessary (DSGVO). PENDING ones are kept so nothing gets overlooked.
+    // Runs every hour, so it also catches up right after a restart.
+    @Scheduled(cron = "0 5 * * * *")
+    public void deletePastReservations() {
+        long deleted = reservationRepository.deleteByStatusInAndReservationDateBefore(
+                List.of(ReservationStatus.CONFIRMED, ReservationStatus.CANCELLED), LocalDate.now());
+        if (deleted > 0) {
+            log.info("Deleted {} past confirmed/cancelled reservation(s)", deleted);
+        }
     }
 
     public List<ReservationResponse> getAll(ReservationStatus status) {
